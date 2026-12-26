@@ -27,6 +27,7 @@ object NetworkMonitor {
     }
 
     private val listeners = CopyOnWriteArraySet<Listener>()
+
     @Volatile
     var isOnline: Boolean = false
         private set
