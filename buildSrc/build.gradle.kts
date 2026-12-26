@@ -8,5 +8,8 @@ plugins {
 }
 
 repositories {
+    // Prefer Maven Central for Kotlin artifacts; the Plugin Portal may proxy
+    // these artifacts and can intermittently return incomplete metadata.
+    mavenCentral()
     gradlePluginPortal()
 }
