@@ -8,8 +8,9 @@ const val NEWPIPE_VERSION_SDK_COMPILE_MINOR = 0
 const val NEWPIPE_VERSION_SDK_MIN = 23
 const val NEWPIPE_VERSION_SDK_TARGET = 35
 
-const val NEWPIPE_VERSION_CODE = 1017
-const val NEWPIPE_VERSION_NAME = "0.29.3"
+// MusicTube release sequence: keep the code above the upstream 0.29.3 build.
+const val NEWPIPE_VERSION_CODE = 1018
+const val NEWPIPE_VERSION_NAME = "1.0.0"
 
 const val NEWPIPE_APPLICATION_ID_OLD = "org.schabi.newpipe"
 const val NEWPIPE_APPLICATION_ID_NEW = "net.newpipe.app"
