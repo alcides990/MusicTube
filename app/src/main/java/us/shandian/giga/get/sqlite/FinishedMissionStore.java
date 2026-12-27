@@ -183,15 +183,52 @@ public class FinishedMissionStore extends SQLiteOpenHelper {
         Cursor cursor = database.query(FINISHED_TABLE_NAME, null, null,
                 null, null, null, KEY_TIMESTAMP + " DESC");
 
-        int count = cursor.getCount();
-        if (count == 0) return new ArrayList<>(1);
+        try {
+            int count = cursor.getCount();
+            if (count == 0) return new ArrayList<>(1);
 
-        ArrayList<FinishedMission> result = new ArrayList<>(count);
-        while (cursor.moveToNext()) {
-            result.add(getMissionFromCursor(cursor));
+            ArrayList<FinishedMission> result = new ArrayList<>(count);
+            while (cursor.moveToNext()) {
+                result.add(getMissionFromCursor(cursor));
+            }
+
+            return result;
+        } finally {
+            cursor.close();
         }
+    }
 
-        return result;
+    /**
+     * Finds the newest completed local download for an original stream URL.
+     * A matching database row is not sufficient: the stored file must still exist.
+     */
+    @NonNull
+    public ArrayList<FinishedMission> findFinishedMissionsBySource(@NonNull String source) {
+        SQLiteDatabase database = getReadableDatabase();
+        Cursor cursor = database.query(
+                FINISHED_TABLE_NAME,
+                null,
+                KEY_SOURCE + " = ?",
+                new String[]{source},
+                null,
+                null,
+                KEY_TIMESTAMP + " DESC"
+        );
+
+        try {
+            ArrayList<FinishedMission> result = new ArrayList<>(cursor.getCount());
+            while (cursor.moveToNext()) {
+                FinishedMission mission = getMissionFromCursor(cursor);
+                if (mission.storage != null
+                        && !mission.storage.isInvalid()
+                        && mission.storage.existsAsFile()) {
+                    result.add(mission);
+                }
+            }
+            return result;
+        } finally {
+            cursor.close();
+        }
     }
 
     public void addFinishedMission(DownloadMission downloadMission) {
