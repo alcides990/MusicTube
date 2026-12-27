@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build:
-    name: Build debug APK
+    name: Build signed MusicTube APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -27,16 +27,35 @@ jobs:
           java-version: '21'
           cache: gradle
 
+      - name: Validate release signing secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MUSICTUBE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.MUSICTUBE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MUSICTUBE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.MUSICTUBE_KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || (echo "::error::Missing MUSICTUBE_KEYSTORE_BASE64 repository secret" && exit 1)
+          test -n "$KEYSTORE_PASSWORD" || (echo "::error::Missing MUSICTUBE_KEYSTORE_PASSWORD repository secret" && exit 1)
+          test -n "$KEY_ALIAS" || (echo "::error::Missing MUSICTUBE_KEY_ALIAS repository secret" && exit 1)
+          test -n "$KEY_PASSWORD" || (echo "::error::Missing MUSICTUBE_KEY_PASSWORD repository secret" && exit 1)
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/musictube-release.jks"
+          test -s "$RUNNER_TEMP/musictube-release.jks"
+
       - name: Validate Gradle wrapper
         uses: gradle/actions/wrapper-validation@v6
 
-      - name: Build APK
-        run: ./gradlew assembleDebug --stacktrace -DskipFormatKtlint
+      - name: Build signed release APK
+        env:
+          MUSICTUBE_KEYSTORE_PATH: ${{ runner.temp }}/musictube-release.jks
+          MUSICTUBE_KEYSTORE_PASSWORD: ${{ secrets.MUSICTUBE_KEYSTORE_PASSWORD }}
+          MUSICTUBE_KEY_ALIAS: ${{ secrets.MUSICTUBE_KEY_ALIAS }}
+          MUSICTUBE_KEY_PASSWORD: ${{ secrets.MUSICTUBE_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --stacktrace -DskipFormatKtlint
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          name: MusicTube-debug-Android
-          path: app/build/outputs/apk/debug/*.apk
+          name: MusicTube-release-Android
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
