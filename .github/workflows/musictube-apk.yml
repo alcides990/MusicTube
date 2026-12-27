@@ -27,24 +27,31 @@ jobs:
           java-version: '21'
           cache: gradle
 
-      - name: Validate release signing secrets
+      - name: Check release signing configuration
+        id: signing
         env:
           KEYSTORE_BASE64: ${{ secrets.MUSICTUBE_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.MUSICTUBE_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.MUSICTUBE_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.MUSICTUBE_KEY_PASSWORD }}
         run: |
-          test -n "$KEYSTORE_BASE64" || (echo "::error::Missing MUSICTUBE_KEYSTORE_BASE64 repository secret" && exit 1)
-          test -n "$KEYSTORE_PASSWORD" || (echo "::error::Missing MUSICTUBE_KEYSTORE_PASSWORD repository secret" && exit 1)
-          test -n "$KEY_ALIAS" || (echo "::error::Missing MUSICTUBE_KEY_ALIAS repository secret" && exit 1)
-          test -n "$KEY_PASSWORD" || (echo "::error::Missing MUSICTUBE_KEY_PASSWORD repository secret" && exit 1)
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/musictube-release.jks"
-          test -s "$RUNNER_TEMP/musictube-release.jks"
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/musictube-release.jks"
+            test -s "$RUNNER_TEMP/musictube-release.jks"
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Release signing secrets are not configured; signed release will be skipped."
+          fi
 
       - name: Validate Gradle wrapper
         uses: gradle/actions/wrapper-validation@v6
 
+      - name: Compile debug variant (CI validation only)
+        run: ./gradlew assembleDebug --stacktrace -DskipFormatKtlint
+
       - name: Build signed release APK
+        if: steps.signing.outputs.configured == 'true'
         env:
           MUSICTUBE_KEYSTORE_PATH: ${{ runner.temp }}/musictube-release.jks
           MUSICTUBE_KEYSTORE_PASSWORD: ${{ secrets.MUSICTUBE_KEYSTORE_PASSWORD }}
@@ -52,7 +59,8 @@ jobs:
           MUSICTUBE_KEY_PASSWORD: ${{ secrets.MUSICTUBE_KEY_PASSWORD }}
         run: ./gradlew assembleRelease --stacktrace -DskipFormatKtlint
 
-      - name: Upload APK
+      - name: Upload signed release APK
+        if: steps.signing.outputs.configured == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: MusicTube-release-Android
