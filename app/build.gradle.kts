@@ -40,7 +40,9 @@ configure<ApplicationExtension> {
     namespace = NEWPIPE_APPLICATION_ID_OLD
 
     defaultConfig {
-        applicationId = "com.alcides990.musictube"
+        // Keep the package ID fixed across branches and build types. This matches the
+        // MusicTube package used by the existing branding-branch debug builds.
+        applicationId = "com.alcides990.musictube.debug.musictubebranding"
         resValue("string", "app_name", "MusicTube")
         minSdk {
             version = release(NEWPIPE_VERSION_SDK_MIN)
@@ -57,25 +59,34 @@ configure<ApplicationExtension> {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        create("musicTubeRelease") {
+            val storeFilePath = System.getenv("MUSICTUBE_KEYSTORE_PATH")
+            val storePasswordValue = System.getenv("MUSICTUBE_KEYSTORE_PASSWORD")
+            val keyAliasValue = System.getenv("MUSICTUBE_KEY_ALIAS")
+            val keyPasswordValue = System.getenv("MUSICTUBE_KEY_PASSWORD")
+            if (!storeFilePath.isNullOrBlank() &&
+                !storePasswordValue.isNullOrBlank() &&
+                !keyAliasValue.isNullOrBlank() &&
+                !keyPasswordValue.isNullOrBlank()
+            ) {
+                storeFile = file(storeFilePath)
+                storePassword = storePasswordValue
+                keyAlias = keyAliasValue
+                keyPassword = keyPasswordValue
+            }
+        }
+    }
+
     buildTypes {
         debug {
             isDebuggable = true
-
-            // suffix the app id and the app name with git branch name
-            if (normalizedWorkingBranch.isEmpty() || workingBranch in defaultBranches) {
-                applicationIdSuffix = ".debug"
-                resValue("string", "app_name", "MusicTube Debug")
-            } else {
-                applicationIdSuffix = ".debug.$normalizedWorkingBranch"
-                resValue("string", "app_name", "MusicTube $workingBranch")
-            }
+            // Never derive applicationId from the branch: that creates a different
+            // Android package on every branch and breaks in-place upgrades.
         }
 
         release {
-            System.getProperty("packageSuffix")?.let { suffix ->
-                applicationIdSuffix = suffix
-                resValue("string", "app_name", "MusicTube $suffix")
-            }
+            signingConfig = signingConfigs.getByName("musicTubeRelease")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
